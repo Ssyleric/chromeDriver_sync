@@ -1,24 +1,24 @@
-# Synchronisation `chromedriver` ↔ `Google Chrome` (Ubuntu)
+# Synchronization `chromedriver` ↔ `Google Chrome` (Ubuntu)
 
-**Dernière mise à jour :** 2025-11-03 15:15
+**Last update:** 2025-11-03 15:15
 
-Ce guide explique comment garder **chromedriver** aligné automatiquement avec la version installée de **Google Chrome**.  
-Il inclut : un script robuste (`/home/scripts/chromeDriver.sh`) et une planification via **cron** (ou, en option, un **timer systemd**).
+This guide explains how to keep **chromedriver** automatically aligned with the installed version of **Google Chrome**.
+It includes: a robust script (`/home/scripts/chromeDriver.sh`) and a scheduling through **cron** (or, as an option, a **systemd timer**).
 
 ---
 
-## 🎯 Objectif
-Éviter les erreurs du type :
+## 🎯 Objective
+Avoid errors of the type:
 > The chromedriver version ... might not be compatible with the detected chrome version ...
 
-En téléchargeant **exactement** la version correspondante depuis **Chrome for Testing** et en l’installant dans `/usr/local/bin/chromedriver`.
+By downloading **exactly** the matching version from **Chrome for Testing** and installing it in `/usr/local/bin/chromedriver`.
 
 ---
 
-## ✅ Prérequis
-- Ubuntu (ou Debian-like) avec `curl`, `unzip` et `util-linux` (pour `flock`)
-- Chrome installé (`google-chrome --version` doit fonctionner)
-- Droits `root` pour installer dans `/usr/local/bin`
+## ✅ Prerequisites
+- Ubuntu (or Debian-like) with `curl`, `unzip` and `util-linux` (for `flock`)
+- Chrome installed (`google-chrome --version` must work)
+- `root` rights to install in `/usr/local/bin`
 
 ```bash
 sudo apt update
@@ -27,23 +27,23 @@ sudo apt install -y curl unzip
 
 ---
 
-## 🧩 Installation du script
-1) Créer le dossier scripts (si nécessaire) :
+## 🧩 Script installation
+1) Create the scripts folder (if necessary):
 ```bash
 sudo mkdir -p /home/scripts
 ```
 
-2) Créer/mettre à jour le script `/home/scripts/chromeDriver.sh` :
+2) Create/update the script `/home/scripts/chromeDriver.sh`:
 ```bash
 sudo nano /home/scripts/chromeDriver.sh
 ```
 
-3) Coller **le contenu ci‑dessous**, sauvegarder, rendre exécutable :
+3) Paste **the content below**, save, make executable:
 ```bash
 sudo chmod +x /home/scripts/chromeDriver.sh
 ```
 
-### Contenu recommandé de `/home/scripts/chromeDriver.sh`
+### Recommended content of `/home/scripts/chromeDriver.sh`
 ```bash
 #!/usr/bin/env bash
 set -Eeuo pipefail
@@ -51,11 +51,11 @@ set -Eeuo pipefail
 # -- Config --
 DRIVER_DST="/usr/local/bin/chromedriver"
 
-# -- Fonctions utilitaires --
+# -- Utility functions --
 log(){ printf "[%(%F %T)T] %s\n" -1 "$*"; }
 die(){ log "❌ $*"; exit 1; }
 
-# -- Trouver Google Chrome --
+# -- Find Google Chrome --
 if command -v google-chrome >/dev/null 2>&1; then
   CHROME_BIN="google-chrome"
 elif command -v google-chrome-stable >/dev/null 2>&1; then
@@ -67,7 +67,7 @@ fi
 CHROME_VER="$($CHROME_BIN --version | awk '{print $3}')"
 [[ -n "${CHROME_VER:-}" ]] || die "Impossible de lire la version de Chrome."
 
-# -- Si chromedriver existe déjà, comparer les versions --
+# -- If chromedriver already exists, compare the versions --
 CURRENT_DRV_VER=""
 if [[ -x "$DRIVER_DST" ]]; then
   CURRENT_DRV_VER="$( "$DRIVER_DST" --version 2>/dev/null | awk '{print $2}' )" || true
@@ -78,7 +78,7 @@ if [[ "$CURRENT_DRV_VER" == "$CHROME_VER" ]]; then
   exit 0
 fi
 
-# -- Télécharger le driver correspondant via Chrome for Testing --
+# -- Download the matching driver through Chrome for Testing --
 URL="https://storage.googleapis.com/chrome-for-testing-public/${CHROME_VER}/linux64/chromedriver-linux64.zip"
 TMPDIR="$(mktemp -d)"
 cleanup(){ rm -rf "$TMPDIR"; }
@@ -102,7 +102,7 @@ fi
 log "✅ chromedriver $NEW_VER installé (aligné sur Chrome $CHROME_VER)"
 ```
 
-4) Test manuel :
+4) Manual test:
 ```bash
 sudo /home/scripts/chromeDriver.sh
 chromedriver --version
@@ -111,20 +111,20 @@ google-chrome --version
 
 ---
 
-## ⏱️ Planification avec `cron`
-Édite la **crontab root** :
+## ⏱️ Scheduling with `cron`
+Edit the **root crontab**:
 ```bash
 sudo crontab -e
 ```
-Ajoute **une** ligne (exécuter tous les vendredis à 08:00) :
+Add **one** line (run every Friday at 08:00):
 ```cron
 0 8 * * 5 bash /home/scripts/chromeDriver.sh
 ```
 
 ---
 
-## 🧪 Smoke test Robot Framework
-`sanity.robot` :
+## 🧪 Robot Framework smoke test
+`sanity.robot`:
 ```robot
 *** Settings ***
 Library    SeleniumLibrary
@@ -136,7 +136,7 @@ Sanity Chrome
     [Teardown]    Close Browser
 ```
 
-Exécution :
+Execution:
 ```bash
 which robot || python3 -m pip install -U robotframework selenium robotframework-seleniumlibrary
 robot sanity.robot
@@ -144,21 +144,21 @@ robot sanity.robot
 
 ---
 
-## 🛠️ Dépannage
-- **Mismatch persistant** : un ancien `chromedriver` peut traîner dans le PATH :
+## 🛠️ Troubleshooting
+- **Persistent mismatch**: an old `chromedriver` may be lying around in the PATH:
   ```bash
   type -a chromedriver
   sudo rm -f /usr/bin/chromedriver ~/.local/bin/chromedriver
   ```
-- **Proxy** : définir `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` si besoin.
-- **Permissions** : le script installe dans `/usr/local/bin` → nécessite `root`.
+- **Proxy**: set `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` if needed.
+- **Permissions**: the script installs in `/usr/local/bin` → requires `root`.
 
 ---
 
-## ✅ Résumé
-- Script robuste : `/home/scripts/chromeDriver.sh`
-- Installation dans : `/usr/local/bin/chromedriver`
-- Planification via cron
-- Compatible Ubuntu 24.04+ (Noble) / Chrome stable
+## ✅ Summary
+- Robust script: `/home/scripts/chromeDriver.sh`
+- Installation in: `/usr/local/bin/chromedriver`
+- Scheduling through cron
+- Compatible with Ubuntu 24.04+ (Noble) / stable Chrome
 
-Bon tests ! 🧪🚀
+Happy testing! 🧪🚀
